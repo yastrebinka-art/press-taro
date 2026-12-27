@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0c2521">
+  <title>Пресс-таро · Не для печати</title>
+  <script async src="https://telegram.org/js/telegram-web-app.js?65" id="telegram"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --cream:#fff2d7;
+      --gold:#d8b77c;
+      --felt:#0c2521;
+      --height:100vh;
+      --turn:560ms;
+      --top:max(env(safe-area-inset-top,0px),var(--tg-safe-area-inset-top,0px));
+      --bottom:max(env(safe-area-inset-bottom,0px),var(--tg-safe-area-inset-bottom,0px));
+    }
+    @supports(height:100dvh){:root{--height:100dvh}}
+    * {box-sizing:border-box}
+    body {
+      margin:0;
+      color:var(--cream);
+      background:var(--felt);
+      font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;
+      -webkit-tap-highlight-color:transparent;
+      -webkit-text-size-adjust:100%;
+    }
+    button {
+      padding:0; border:0; color:inherit; background:none; cursor:pointer;
+      font:inherit; touch-action:manipulation; user-select:none;
+    }
+    button:focus-visible {outline:3px solid var(--gold);outline-offset:5px}
+    button[disabled]{cursor:wait}
+    [hidden]{display:none!important}
+    body::before, #felt {
+      content:""; position:fixed; inset:0; width:100%; height:100%;
+      pointer-events:none; z-index:-1;
+    }
+    body::before {
+      background:radial-gradient(ellipse at 50% 48%,#214f42 0%,#153c33 38%,#0c2824 73%,#081e1c 100%);
+    }
+    #felt {opacity:.29;mix-blend-mode:soft-light}
+    .app {
+      --cw:min(30.2vw,calc(var(--height) * .211),235px);
+      min-height:var(--height);
+      display:flex; flex-direction:column; align-items:center; overflow:hidden;
+      padding:calc(var(--top) + var(--tg-content-safe-area-inset-top,0px) + 14px)
+              max(16px,env(safe-area-inset-right,0px))
+              calc(var(--bottom) + var(--tg-content-safe-area-inset-bottom,0px) + clamp(24px,6vh,74px))
+              max(16px,env(safe-area-inset-left,0px));
+    }
+    header {
+      display:flex; align-items:center; justify-content:space-between;
+      width:min(100%,1100px); padding:0 clamp(0px,2vw,30px);
+    }
+    .brand {
+      display:flex;align-items:center;gap:10px;font:700 18px/1.2 "Courier New",monospace;
+      letter-spacing:-.6px;
+    }
+    .brand canvas {width:31px;height:34px}
+    #help, .close {
+      width:44px;height:44px;display:grid;place-items:center;border-radius:50%;
+    }
+    #help::before {
+      content:"?";font:20px Georgia,serif;width:29px;height:29px;
+      border:1px solid #ddc69799;line-height:29px;border-radius:50%;color:#f4dfb9;
+    }
+    .heading {text-align:center; margin-top:clamp(20px,5vh,64px);z-index:1}
+    .ornament {display:flex;align-items:center;justify-content:center;gap:12px;color:var(--gold)}
+    .ornament::before,.ornament::after{
+      content:"";width:64px;height:1px;background:linear-gradient(90deg,transparent,#d8b77caa);
+    }
+    .ornament::after {transform:scaleX(-1)}
+    .ornament canvas {width:92px;height:37px}
+    h1 {
+      margin:9px 0 0;font:normal clamp(32px,9.3vw,62px)/1.12 Georgia,"Times New Roman",serif;
+      letter-spacing:-.035em;text-wrap:balance;
+    }
+    .stage {
+      flex:1; width:100%;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;position:relative;
+      min-height:calc(var(--cw) * 1.98 + 42px);
+      isolation:isolate;
+    }
+    #orbit {
+      position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+      width:calc(var(--cw) * 4.2);height:auto;pointer-events:none;z-index:-1;
+    }
+    .spread {display:flex;gap:calc(var(--cw) * .05);align-items:center}
+    .card {
+      --angle:0deg; --dy:-6%; --x:0%;
+      width:var(--cw);aspect-ratio:2/3;position:relative;
+      perspective:1100px;border-radius:9% / 6%;
+      transform:translate(var(--x),var(--dy)) rotate(var(--angle));
+      transition:transform .52s cubic-bezier(.24,.8,.22,1);
+    }
+    .card:first-child {--angle:-10deg;--dy:4%;--x:13%;--stack:98%}
+    .card:nth-child(2){z-index:2;--stack:0%}
+    .card:last-child {--angle:10deg;--dy:4%;--x:-13%;--stack:-98%}
+    .spread.dealt .card {transform:translate(0,0) rotate(0)}
+    .spread.shuffle .card {transform:translate(var(--stack),0) rotate(-3deg) scale(.96)}
+    .turn {
+      position:absolute;inset:0;border-radius:inherit;
+      transform-style:preserve-3d;transform:rotateY(0deg);
+      transition:transform var(--turn) cubic-bezier(.32,.06,.2,1);
+      box-shadow:0 18px 28px -8px #0009,0 3px 7px #0005;
+    }
+    .open .turn {transform:rotateY(180deg)}
+    .turn img {
+      position:absolute;inset:0;width:100%;height:100%;display:block;
+      -webkit-backface-visibility:hidden;backface-visibility:hidden;
+      border-radius:inherit;pointer-events:none;object-fit:cover;
+    }
+    .back {transform:rotateY(0deg) translateZ(1px)}
+    .front {transform:rotateY(180deg) translateZ(1px)}
+    .card:focus-visible {z-index:3}
+    footer {width:min(100%,370px);text-align:center;z-index:1}
+    #hint {font-size:14px;line-height:1.45;color:#e2e6d9;margin:0 0 18px;text-wrap:balance}
+    #hint.error {color:#ffceae}
+    .action {
+      width:100%;min-height:58px;display:flex;justify-content:center;align-items:center;gap:12px;
+      font-size:clamp(15px,4.2vw,17px);font-weight:650;letter-spacing:-.02em;
+      background:linear-gradient(#f6dfaf,#ecc98c);color:#1a2b23;
+      box-shadow:inset 0 1px #fff8,0 6px 22px #00100d66;
+      border-radius:16px;transition:filter .2s,transform .2s;
+    }
+    .action:active:not(:disabled) {transform:scale(.97)}
+    .action:disabled {filter:saturate(.65)}
+    .action canvas {width:23px;height:23px}
+    @media(hover:hover) {
+      .action:hover:not(:disabled),#help:hover {filter:brightness(1.09)}
+      .card:hover:not(:disabled) .turn {box-shadow:0 18px 32px -6px #000b,0 0 0 2px #edce9266}
+    }
+    dialog {
+      position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+      margin:0;padding:0;background:transparent;border:none;color:inherit;
+    }
+    dialog[open] {display:grid;place-items:center;animation:fade .2s ease}
+    dialog::backdrop {background:#020d0bf0}
+    #viewer {cursor:zoom-out}
+    #large {
+      width:auto;height:auto;max-width:96vw;
+      max-height:calc(var(--height) - var(--top) - var(--bottom) - 22px);
+      border-radius:8.5% / 5.7%;box-shadow:0 12px 40px #000a;
+      animation:enlarge .25s ease-out;user-select:none;
+    }
+    #viewer[open] {padding:var(--top) 0 var(--bottom)}
+    #rules[open] {
+      padding:calc(var(--top) + var(--tg-content-safe-area-inset-top,0px) + 12px) 0
+              calc(var(--bottom) + var(--tg-content-safe-area-inset-bottom,0px) + 12px);
+      grid-template-rows:minmax(0,1fr);
+    }
+    .panel {
+      display:flex;flex-direction:column;max-height:100%;width:min(94%,500px);overflow:hidden;
+      position:relative;border:1px solid #c7b68a66;background:#14352e;border-radius:20px;
+      --pad:clamp(16px,5vw,26px);
+    }
+    .panel h2 {
+      margin:0;padding:18px 50px 16px var(--pad);border-bottom:1px solid #d8b77c45;
+      font:normal clamp(22px,6vw,27px)/1.15 Georgia,serif;text-wrap:balance;
+    }
+    .panel h2 span {white-space:nowrap;color:#f4d49e}
+    .copy {overflow:auto;overscroll-behavior:contain;padding:16px var(--pad) 22px;scrollbar-color:#ad9770 transparent;scrollbar-width:thin}
+    .copy h3 {margin:18px 0 8px;color:#ffedca;font:normal 22px Georgia,serif}
+    .copy p {color:#e8ede3;font-size:clamp(15px,4vw,16px);line-height:1.45;margin:0 0 12px}
+    .copy .motto {border-top:1px solid #d8b77c45;padding-top:15px;margin:16px 0 0;color:#f2d6a5;font:italic 18px/1.35 Georgia,serif}
+    .close {font:30px/1 sans-serif;position:absolute;top:8px;right:6px}
+    @media(max-height:430px){.panel h2{font-size:20px;padding-block:12px}.close{top:1px}}
+    @keyframes fade {from{opacity:0}}
+    @keyframes enlarge {from{transform:scale(.91);opacity:.2}}
+    @media(max-height:670px){
+      .app {padding-top:calc(var(--top) + 5px);padding-bottom:calc(var(--bottom) + 16px)}
+      .heading {margin-top:10px} h1{margin-top:3px;font-size:clamp(30px,8.9vw,44px)}
+      .stage {min-height:calc(var(--cw) * 1.94 + 14px)}
+      #hint {margin-bottom:12px} .action {min-height:50px}
+    }
+    @media(max-height:490px) and (orientation:landscape){
+      .app {--cw:min(22vw,calc(var(--height) * .31));padding-bottom:calc(var(--bottom) + 10px)}
+      header {position:absolute;top:var(--top);width:97%}
+      .brand {font-size:15px}.brand canvas{width:23px;height:25px}
+      .ornament {display:none}.heading{margin-top:0} h1{font-size:27px}
+      .stage{min-height:calc(var(--cw) * 1.88)} #orbit{width:calc(var(--cw) * 3.42)}
+      #hint{font-size:13px;margin-bottom:6px}.action{min-height:44px}
+    }
+    @media(max-width:530px) and (max-height:490px) and (orientation:landscape){.brand{font-size:0;gap:0}}
+    /* Переключатель и три независимых режима */
+    .app {
+      --safeT:calc(var(--top) + var(--tg-content-safe-area-inset-top,0px));
+      --safeB:calc(var(--bottom) + var(--tg-content-safe-area-inset-bottom,0px));
+      --usable:calc(var(--height) - var(--safeT) - var(--safeB));
+      --cw:min(30.2vw,calc(var(--usable) * .208),235px);
+      --single:min(89vw,calc((var(--usable) - 344px) / 1.5),385px);
+      padding-top:calc(var(--safeT) + 12px);
+      padding-bottom:calc(var(--safeB) + clamp(16px,4vh,48px));
+    }
+    header {position:relative;top:auto;display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+    #help {justify-self:end}
+    .modes {
+      display:flex;gap:3px;background:#02181377;border:1px solid #d8b77c52;
+      padding:4px;border-radius:30px;max-width:100%;justify-self:center;
+    }
+    .modes button {
+      min-height:40px;white-space:nowrap;border-radius:25px;
+      font-size:14px;font-weight:550;color:#f3e6cc;padding:0 20px;
+      transition:color .18s,background .18s;
+    }
+    .modes button[aria-pressed=true] {
+      color:#132e27;background:#f2d5a1;box-shadow:0 1px 5px #0003;
+    }
+    .modes button[aria-pressed=false]:hover {background:#ffffff0e}
+    .mode {
+      width:100%;display:flex;flex:1 0 auto;flex-direction:column;align-items:center;
+      animation:fade .25s ease;
+    }
+    .heading {margin-top:clamp(14px,3.2vh,38px)}
+    h1 {font-size:clamp(34px,9.3vw,54px)}
+    .layout {position:relative;padding-bottom:76px}
+    .positions {
+      position:absolute;left:0;bottom:0;display:grid;width:100%;
+      grid-template-columns:repeat(3,1fr);gap:calc(var(--cw) * .05);
+      text-align:center;pointer-events:none;
+    }
+    .positions span {
+      font:normal clamp(17px,2.5vw,24px)/1.15 Georgia,"Times New Roman",serif;
+      color:var(--cream);text-shadow:0 1px 4px #051e1a;
+    }
+    #trio .stage {min-height:calc(var(--cw)*2.06 + 100px)}
+    #trio #orbit {top:calc(50% - 38px);clip-path:inset(0 0 39% 0)}
+    .solo-stage {position:relative;display:grid;place-items:center;flex:1;width:100%;isolation:isolate}
+    .solo-stage::before,.solo-stage::after {
+      content:"";position:absolute;width:calc(var(--single)*1.38);aspect-ratio:1;
+      border-radius:50%;border:1px solid #e2c1854a;pointer-events:none;z-index:-1;
+    }
+    .solo-stage::after {width:calc(var(--single)*1.47);border-style:dashed;border-color:#e2c18533}
+    .single {
+      display:block;position:relative;width:var(--single);aspect-ratio:2/3;
+      perspective:1200px;border-radius:9% / 6%;
+    }
+    #today {margin:9px 0 0;font-size:15px;letter-spacing:.03em;color:#efd8ad}
+    #daily .heading {margin:clamp(10px,2vh,25px) 0 0}
+    #daily h1 {margin:0;font-size:clamp(30px,8vw,46px)}
+    #dayHint,#bookHint {
+      color:#e2e6d9;font-size:14px;text-align:center;line-height:1.4;margin:0 0 12px;
+    }
+    #dayHint:empty {min-height:1.4em}
+    #daily .solo-stage {padding:18px 0}
+    #book {
+      --single:min(92vw,calc((var(--usable) - 211px) / 1.5),460px);
+    }
+    #book .solo-stage {padding:16px 0}
+    #browseCard {box-shadow:0 15px 34px #02120f88;touch-action:pan-y pinch-zoom;}
+    #browseCard img {
+      display:block;width:100%;height:100%;position:absolute;inset:0;
+      border-radius:inherit;pointer-events:none;user-select:none;
+    }
+    #browseCard:disabled {box-shadow:none}
+    #bookHint {margin:0 0 10px}
+    .pager {display:flex;align-items:center;justify-content:center;gap:26px}
+    .pager button {
+      width:52px;height:48px;display:grid;place-items:center;
+      border-radius:24px;border:1px solid #e5c58d88;background:#12392f;
+    }
+    .pager button:active {background:#306052}
+    .pager button::before {
+      content:"";width:10px;height:10px;border:solid #f4d7a7;border-width:2px 2px 0 0;
+      transform:translateX(-2px) rotate(45deg);
+    }
+    .pager #prev::before {transform:translateX(2px) rotate(-135deg)}
+    #count {font:700 17px "Courier New",monospace;color:#f6dfb2;min-width:78px}
+    #retry {color:#ffdda4;font-weight:600;padding:12px;text-decoration:underline}
+    #viewer {touch-action:pan-y pinch-zoom}
+    #viewer[open] {align-content:center;gap:12px;padding:var(--top) 0 var(--bottom)}
+    #large {max-height:calc(var(--height) - var(--top) - var(--bottom) - 66px)}
+    #context {font:normal clamp(21px,5.6vw,27px) Georgia,serif;text-align:center;color:#f6dfb2}
+    .panel strong {color:var(--gold)}
+    @media(max-width:840px){
+      header {width:100%;grid-template-columns:1fr auto;row-gap:12px;padding:0}
+      .brand {padding-left:5px}
+      .modes {grid-row:2;grid-column:1/-1;width:min(100%,438px)}
+      .modes button {flex:1 0 auto;font-size:clamp(12px,3.45vw,14px);padding:0 5px}
+      .app {--single:min(86vw,calc((var(--usable) - 373px) / 1.5),390px)}
+      #book {--single:min(92vw,calc((var(--usable) - 274px) / 1.5),430px)}
+      .positions span {font-size:clamp(15px,4.1vw,20px)}
+      .layout {padding-bottom:66px}
+      #trio #orbit {top:calc(50% - 33px)}
+    }
+    @media(max-height:720px) {
+      .app {padding-top:calc(var(--safeT) + 4px);padding-bottom:calc(var(--safeB) + 12px);
+        --cw:min(30.2vw,calc(var(--usable)*.187));
+        --single:min(84vw,calc((var(--usable) - 288px) / 1.5),340px)}
+      header {row-gap:5px}
+      .modes button {min-height:35px}
+      .heading {margin-top:14px}
+      .ornament {display:none}
+      h1 {margin:0;font-size:32px}
+      #trio .stage {min-height:calc(var(--cw)*1.96 + 69px)}
+      .layout {padding-bottom:58px}
+      #trio #orbit {top:calc(50% - 29px)}
+      .positions span {font-size:clamp(14px,4.25vw,17px)}
+      #book {--single:min(92vw,calc((var(--usable) - 208px) / 1.5))}
+      #book .solo-stage,#daily .solo-stage {padding:10px 0}
+      #today {margin-top:3px;font-size:14px}
+      #daily .heading {margin-top:9px}
+      #dayHint,#hint,#bookHint {font-size:13px;margin-bottom:8px}
+      .action {min-height:48px}
+      .pager button {height:44px}
+    }
+    @media(max-width:365px) {
+      .modes button {font-size:12px;padding:0 3px}
+      .positions span {font-size:14px}
+    }
+    @media(max-height:510px) and (orientation:landscape) {
+      .app {--cw:min(19vw,calc((var(--usable) - 155px)*.49));padding:var(--safeT) 10px var(--safeB)}
+      header {display:grid;grid-template-columns:1fr auto 1fr;top:auto;position:relative}
+      .brand {font-size:0;gap:0}
+      .modes {grid-row:1;grid-column:2;width:auto;padding:2px}
+      .modes button {padding:0 10px;font-size:13px;min-height:32px}
+      #trio .heading,#trio #hint,#trio #orbit {display:none}
+      .layout {padding-bottom:46px}
+      .positions span {font:13px/1.1 system-ui,sans-serif}
+      #trio .stage{min-height:calc(var(--cw)*1.88 + 44px)}
+      .action {min-height:40px;margin-bottom:5px}
+      #book,#daily {
+        --single:min(43vw,calc((var(--usable) - 66px)*.66));
+        display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;
+        justify-items:center;gap:10px;width:min(100%,750px)
+      }
+      .solo-stage {grid-column:1;grid-row:1/3}
+      #daily .heading {align-self:end}
+      #daily footer {align-self:start}
+      #book footer {grid-column:2;grid-row:1/3}
+      #daily .action {font-size:14px}
+      .pager {gap:14px}
+    }
+    @media(prefers-reduced-motion:reduce) {
+      *,*::before,*::after {transition:none!important;animation:none!important}
+    }
+  </style>
+</head>
+<body>
+  <canvas id="felt" aria-hidden="true"></canvas>
+  <main class="app">
+    <header>
+      <div class="brand"><canvas id="logo" aria-hidden="true"></canvas>Пресс-таро</div>
+      <nav class="modes" aria-label="Режим игры">
+        <button aria-controls="trio" aria-pressed="true">Три карты</button>
+        <button aria-controls="daily" aria-pressed="false">Карта дня</button>
+        <button aria-controls="book" aria-pressed="false">Полистать колоду</button>
+      </nav>
+      <button type="button" id="help" aria-label="Как играть" aria-haspopup="dialog"></button>
+    </header>
+    <section id="trio" class="mode" aria-labelledby="title">
+      <div class="heading">
+        <div class="ornament" aria-hidden="true"><canvas id="moon"></canvas></div>
+        <h1 id="title">Вытяни 3 карты</h1>
+      </div>
+      <div class="stage">
+        <canvas id="orbit" aria-hidden="true"></canvas>
+        <div class="layout">
+          <div class="spread"></div>
+          <div class="positions" aria-hidden="true">
+            <span>Что<br>происходит</span>
+            <span>Что<br>предпринять</span>
+            <span>Если<br>не трогать</span>
+          </div>
+        </div>
+      </div>
+      <footer>
+        <p id="hint" role="status" aria-live="polite"></p>
+        <button type="button" class="action" id="action">
+          <canvas id="symbol" aria-hidden="true"></canvas><span>Перемешать и вытянуть</span>
+        </button>
+      </footer>
+    </section>
+    <section class="mode" id="daily" aria-label="Карта дня" hidden>
+      <div class="heading">
+        <h1>Карта дня</h1>
+        <p id="today"></p>
+      </div>
+      <div class="solo-stage">
+        <button class="single" id="dayCard" aria-label="Вытянуть карту дня">
+          <span class="turn"><img class="back" src="./cards/card_back.webp" alt="" draggable="false"></span>
+        </button>
+      </div>
+      <footer>
+        <p id="dayHint" role="status"></p>
+        <button class="action" id="dayAction">Вытянуть карту дня</button>
+      </footer>
+    </section>
+    <section class="mode" id="book" aria-label="Полистать колоду" hidden>
+      <div class="solo-stage">
+        <button id="browseCard" class="single" disabled aria-label="Увеличить карту"></button>
+      </div>
+      <footer>
+        <p id="bookHint" role="status">Листай свайпом или стрелками</p>
+        <button id="retry" hidden>Загрузить еще раз</button>
+        <div class="pager">
+          <button id="prev" aria-label="Предыдущая карта"></button>
+          <output id="count" aria-live="polite">01 / 54</output>
+          <button id="next" aria-label="Следующая карта"></button>
+        </div>
+      </footer>
+    </section>
+  </main>
+  <dialog id="viewer" aria-label="Увеличенная карта. Коснись экрана, чтобы закрыть">
+    <div id="context"></div>
+    <img id="large" alt="" draggable="false">
+  </dialog>
+  <dialog id="rules" aria-labelledby="rules-title">
+    <div class="panel">
+      <button type="button" class="close" aria-label="Закрыть">×</button>
+      <h2 id="rules-title">Перед вами колода <span>«Пресс-таро»</span></h2>
+      <div class="copy" tabindex="0">
+        <p>Территория творческой свободы, профессиональной самоиронии и коллективного абсурда.</p>
+        <h3>Как пользоваться:</h3>
+        <p><strong>Три карты.</strong> Задай вопрос. Например, «Как не навалить кринжа?» Открой все карты кнопкой или по одной в любом порядке.</p>
+        <p>Слева — что происходит. В центре — что предпринять. Справа — чем все закончится, если ничего не трогать.</p>
+        <p><strong>Карта дня.</strong> Вытяни одну карту. На ближайшие четыре часа других объяснений у нас для тебя нет.</p>
+        <p><strong>Полистать колоду.</strong> Проведи пальцем влево или вправо. После последней карты снова идет первая.</p>
+        <p>Коснись открытой карты, чтобы увеличить ее. Еще один тап вернет тебя к игре.</p>
+        <p class="motto">Согласование трактовок не требуется. Где заканчивается свобода публикации, начинается свобода воображения.</p>
+      </div>
+    </div>
+  </dialog>
+  <script>
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const spread = $('.spread'), action = $('#action'), hint = $('#hint');
+  const viewer = $('#viewer'), rules = $('#rules'), large = $('#large');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const wait = ms => new Promise(resolve => setTimeout(resolve, reduced.matches ? 0 : ms));
+  let tg;
+  function telegramInit() {
+    if (tg || !window.Telegram?.WebApp) return;
+    tg = window.Telegram.WebApp;
+    try { tg.ready(); tg.expand(); } catch {}
+    try { tg.setHeaderColor('#0c2521'); tg.setBackgroundColor('#0c2521'); } catch {}
+    try {
+      tg.BackButton.onClick(() => {
+        if (viewer.open) viewer.close();
+        else if (rules.open) rules.close();
+      });
+    } catch {}
+  }
+  $('#telegram').addEventListener('load', telegramInit);
+  telegramInit();
+  function impact() {
+    try { tg?.HapticFeedback?.impactOccurred('medium'); } catch {}
+  }
+  function backButton(show) {
+    try { if (show) tg?.BackButton?.show(); else tg?.BackButton?.hide(); } catch {}
+  }
+
+  // Рисуем фактуру сукна и тонкий орнамент без дополнительных файлов.
+  function surface(id,w,h,k=2) {
+    const el = $('#'+id);
+    el.width=w*k; el.height=h*k;
+    const g=el.getContext('2d');
+    g.scale(k,k);g.strokeStyle=g.fillStyle='#e2c185';
+    g.lineCap=g.lineJoin='round';
+    return g;
+  }
+  function star(g,x,y,r) {
+    g.beginPath();g.moveTo(x,y-r);
+    g.bezierCurveTo(x+r*.11,y-r*.18,x+r*.13,y-r*.12,x+r*.72,y);
+    g.bezierCurveTo(x+r*.13,y+r*.12,x+r*.11,y+r*.18,x,y+r);
+    g.bezierCurveTo(x-r*.11,y+r*.18,x-r*.13,y+r*.12,x-r*.72,y);
+    g.bezierCurveTo(x-r*.13,y-r*.12,x-r*.11,y-r*.18,x,y-r);
+    g.fill();
+  }
+  function line(g,...p) {
+    g.beginPath();g.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);
+    g.stroke();
+  }
+  function artwork() {
+    const f=surface('felt',650,650,2);
+    const dots=f.createImageData(1300,1300);
+    for(let i=0;i<dots.data.length;i+=4){
+      const v=Math.random()*255;
+      dots.data[i]=dots.data[i+1]=dots.data[i+2]=v;dots.data[i+3]=255;
+    }
+    f.putImageData(dots,0,0);
+    const logo=surface('logo',31,34,3);
+    logo.lineWidth=1.6;
+    line(logo,10,27,6,28,1.5,6.5,16,3,17,6);
+    logo.translate(20,19);logo.rotate(.15);
+    logo.beginPath();if(logo.roundRect)logo.roundRect(-8,-12,16,24,2.5);else logo.rect(-8,-12,16,24);logo.stroke();star(logo,0,0,6);
+    const m=surface('moon',92,37,3);
+    m.beginPath();m.arc(46,18.5,13,0,2*Math.PI);m.fill();
+    m.globalCompositeOperation='destination-out';
+    m.beginPath();m.arc(51.7,14.8,12.4,0,2*Math.PI);m.fill();
+    m.globalCompositeOperation='source-over';
+    star(m,52,14,5.5);star(m,13,19,5);star(m,79,19,5);
+    const o=surface('orbit',900,532);
+    o.translate(450,266);
+    for(const r of [219,235]){
+      o.globalAlpha=.29;o.lineWidth=1.2;o.beginPath();o.arc(0,0,r,0,Math.PI*2);o.stroke();
+    }
+    for(let i=0;i<144;i++) {
+      o.rotate(Math.PI/72);o.globalAlpha=i%6?.25:.5;
+      line(o,0,219,0,i%6?222:228);
+    }
+    o.globalAlpha=.92;
+    for(const sign of [-1,1]){
+      star(o,0,235*sign,16);
+      star(o,sign*307,-173,13);star(o,sign*346,-145,6);
+      star(o,sign*311,193,9);star(o,sign*210,210,5);
+      star(o,sign*144,-206,6);
+    }
+  }
+  function symbol(reset) {
+    const g=surface('symbol',24,24,3);g.strokeStyle='#1a2b23';g.lineWidth=2;
+    if(reset){
+      g.beginPath();g.arc(12,12,8.6,-Math.PI*.8,Math.PI*.91);g.stroke();
+      line(g,4.8,2,4.8,7.3,10,7.3);
+    } else {
+      line(g,2,6,6,6,9,9);line(g,15,16,17,18,22,18);
+      line(g,2,18,6,18,17,6,22,6);
+      for(const y of [6,18])line(g,19,y-3,22,y,19,y+3);
+    }
+  }
+
+  // Равномерное целое в [0, n). Отбрасывание остатка устраняет смещение.
+  function randomInt(n) {
+    const a=new Uint32Array(1), limit=4294967296-4294967296%n;
+    do { crypto.getRandomValues(a); } while(a[0]>=limit);
+    return a[0]%n;
+  }
+  function drawThree() {
+    const deck=Array.from({length:54},(_,i)=>i+1);
+    for(let i=deck.length-1;i>0;i--){
+      const j=randomInt(i+1);
+      [deck[i],deck[j]]=[deck[j],deck[i]];
+    }
+    return deck.slice(0,3);
+  }
+  function loadImage(url) {
+    return new Promise((resolve,reject)=>{
+      const img=new Image();
+      img.alt='';img.draggable=false;
+      const timer=setTimeout(()=>reject(new Error(url)),15000);
+      img.onerror=()=>{clearTimeout(timer);reject(new Error(url))};
+      img.onload=async()=>{
+        try { if(img.decode) await img.decode(); } catch {}
+        clearTimeout(timer);
+        if(img.naturalWidth) resolve(img); else reject(new Error(url));
+      };
+      img.src=url;
+    });
+  }
+  async function loadFace(n) {
+    try { return await loadImage('./cards/card_'+n+'.webp'); }
+    catch(err) {
+      if(n>=10) throw err;
+      return loadImage('./cards/card_0'+n+'.webp');
+    }
+  }
+  // Позиции закреплены слева направо независимо от порядка открытия.
+  const positions=['Что происходит','Что предпринять','Если не трогать'];
+  const modeButtons=[...document.querySelectorAll('.modes button')];
+  let mode='trio', zoomIndex=-1;
+  function zoom(image,label,index=-1) {
+    zoomIndex=index;
+    large.src=image.src;
+    large.alt=label;
+    $('#context').textContent=label;
+    if(!viewer.open) {viewer.showModal();backButton(true)}
+  }
+
+  // Просмотр колоды. Сохраняем в памяти только ближайшие изображения.
+  const browse=$('#browseCard'), counter=$('#count'), retry=$('#retry');
+  const bookHint=$('#bookHint'), cached=new Map();
+  let page=1, targetPage=1, request=0, shown=null;
+  const wrap=n=>((n-1)%54+54)%54+1;
+  function getPage(n) {
+    if(!cached.has(n)) {
+      const promise=loadFace(n).catch(err=>{
+        if(cached.get(n)===promise) cached.delete(n);
+        throw err;
+      });
+      cached.set(n,promise);
+      while(cached.size>5)cached.delete(cached.keys().next().value);
+    }
+    return cached.get(n);
+  }
+  function bookZoom() {
+    if(shown) zoom(shown,'Карта '+page+' из 54');
+  }
+  async function turnPage(n,dir=0) {
+    const id=++request;
+    targetPage=wrap(n);
+    const nextPage=targetPage;
+    retry.hidden=true;
+    const note=setTimeout(()=>{
+      if(id===request)bookHint.textContent='Загружаем карту…';
+    },250);
+    try {
+      const img=await getPage(nextPage);
+      if(id!==request)return;
+      page=nextPage;shown=img;
+      browse.replaceChildren(img);
+      browse.disabled=false;
+      browse.setAttribute('aria-label','Увеличить карту № '+page);
+      counter.textContent=String(page).padStart(2,'0')+' / 54';
+      bookHint.textContent='Листай свайпом или стрелками';
+      if(viewer.open && mode==='book')bookZoom();
+      if(dir && !reduced.matches && img.animate) {
+        const el=viewer.open && mode==='book'?large:img;
+        el.animate([{opacity:.72,transform:'translateX('+dir*16+'px)'},{opacity:1,transform:'translateX(0)'}],{duration:190,easing:'ease-out'});
+      }
+      for(const offset of [-1,1])getPage(wrap(page+offset)).catch(()=>{});
+    } catch {
+      if(id!==request)return;
+      if(mode==='book' && viewer.open)viewer.close();
+      bookHint.textContent='Не удалось загрузить карту № '+nextPage;
+      retry.hidden=false;
+    } finally {clearTimeout(note)}
+  }
+  $('#prev').onclick=()=>turnPage(targetPage-1,-1);
+  $('#next').onclick=()=>turnPage(targetPage+1,1);
+  retry.onclick=()=>turnPage(targetPage);
+  browse.onclick=bookZoom;
+
+  // Четыре часа с момента выбора. Полночь меняет только подпись с датой.
+  const dayCard=$('#dayCard'), dayAction=$('#dayAction'), dayHint=$('#dayHint');
+  const dayKey='press-taro:daily:4h', period=4*60*60*1000;
+  let current=null, dailyImage=null, dayBusy=false, dayToken=0, timer, dayError=false;
+  function storedDraw(now) {
+    try {
+      const saved=JSON.parse(localStorage.getItem(dayKey));
+      if(saved && Number.isInteger(saved.number) && saved.number>=1 && saved.number<=54 &&
+         Number.isSafeInteger(saved.expires) && saved.expires>now && saved.expires<=now+period) return saved;
+    } catch {}
+    return null;
+  }
+  function remaining(ms) {
+    if(ms<60000)return 'До новой карты меньше минуты';
+    const minutes=Math.ceil(ms/60000);
+    const hours=Math.floor(minutes/60), rest=minutes%60;
+    return 'Следующая карта через '+[hours?hours+' ч':'',rest?rest+' мин':''].filter(Boolean).join(' ');
+  }
+  function updateDayUI() {
+    dayCard.disabled=dayAction.disabled=dayBusy;
+    dayAction.textContent=dayBusy?'Открываем…':dailyImage?'Увеличить карту':dayError?'Попробовать снова':'Вытянуть карту дня';
+    dayCard.setAttribute('aria-label',dailyImage?'Увеличить карту дня № '+current.number:'Вытянуть карту дня');
+    const label=dayError?'Не удалось загрузить карту':dailyImage?remaining(current.expires-Date.now()):'';
+    if(dayHint.textContent!==label)dayHint.textContent=label;
+  }
+  function scheduleDay() {
+    clearTimeout(timer);
+    const now=Date.now(), d=new Date(now);
+    const midnight=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime();
+    const left=current?current.expires-now:Infinity;
+    const refresh=current?(left%60000||60000):Infinity;
+    timer=setTimeout(syncDay,Math.max(1,Math.min(left,refresh,midnight-now)));
+  }
+  function syncDay() {
+    const now=Date.now();
+    $('#today').textContent=new Date(now).toLocaleDateString('ru-RU',{day:'numeric',month:'long',weekday:'long'});
+    const saved=storedDraw(now);
+    if(current && (current.expires<=now ||
+       (saved && (current.number!==saved.number || current.expires!==saved.expires)))) {
+      if(mode==='daily' && viewer.open)viewer.close();
+      dayToken++;
+      dayBusy=dayError=false;
+      dayCard.classList.remove('open');
+      dailyImage?.remove();dailyImage=null;current=null;
+    }
+    if(!current)current=saved;
+    updateDayUI();
+    scheduleDay();
+    if(mode==='daily' && current && !dailyImage && !dayBusy && !dayError)showDay(false);
+  }
+  async function showDay(byUser=true) {
+    if(byUser)syncDay();
+    if(dayBusy)return;
+    if(dailyImage){zoom(dailyImage,'Карта дня · '+$('#today').textContent);return}
+    if(!current){
+      if(!byUser)return;
+      current={number:randomInt(54)+1,expires:Date.now()+period};
+      try { localStorage.setItem(dayKey,JSON.stringify(current)); }catch{}
+      scheduleDay();
+    }
+    const token=++dayToken;
+    dayBusy=true;dayError=false;updateDayUI();
+    try {
+      const img=await loadFace(current.number);
+      if(token!==dayToken)return;
+      if(Date.now()>=current.expires){syncDay();return}
+      dailyImage=img;img.className='front';
+      dayCard.querySelector('.turn').append(img);
+      await wait(40);
+      if(token!==dayToken)return;
+      dayCard.classList.add('open');
+      if(byUser && mode==='daily')impact();
+      await wait(570);
+      if(token!==dayToken)return;
+      dayBusy=false;syncDay();
+    } catch {
+      if(token===dayToken){dayBusy=false;dayError=true;updateDayUI()}
+    }
+  }
+  dayAction.onclick=dayCard.onclick=()=>showDay();
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncDay()});
+  window.addEventListener('pageshow',syncDay);
+  window.addEventListener('focus',syncDay);
+  window.addEventListener('storage',e=>{if(e.key===dayKey)syncDay()});
+
+  for(const btn of modeButtons)btn.onclick=()=>{
+    mode=btn.getAttribute('aria-controls');
+    for(const item of modeButtons) {
+      const active=item===btn;
+      item.setAttribute('aria-pressed',String(active));
+      document.getElementById(item.getAttribute('aria-controls')).hidden=!active;
+    }
+    if(mode==='book' && !shown)turnPage(page);
+    if(mode==='daily')syncDay();
+  };
+
+  function move(dir) {
+    if(rules.open)return;
+    if(mode==='book')turnPage(targetPage+dir,dir);
+    if(viewer.open && mode==='trio'){
+      for(let step=1;step<3;step++){
+        const i=(zoomIndex+dir*step+3)%3;
+        if(opened(i)){choose(i);break}
+      }
+    }
+  }
+  // Не даем браузеру превратить свайп в тап по увеличенной карте.
+  function swipe(element,enabled) {
+    let start=null,ignoreUntil=0;
+    element.addEventListener('pointerdown',e=>{
+      ignoreUntil=0;
+      start=e.isPrimary && e.button===0 && enabled()?{x:e.clientX,y:e.clientY,id:e.pointerId}:null;
+      if(start)element.setPointerCapture?.(e.pointerId);
+    });
+    element.addEventListener('pointercancel',()=>{start=null});
+    element.addEventListener('pointerup',e=>{
+      if(!start || start.id!==e.pointerId)return;
+      const dx=e.clientX-start.x,dy=e.clientY-start.y;
+      start=null;
+      if(Math.abs(dx)>35 && Math.abs(dx)>1.35*Math.abs(dy)){
+        ignoreUntil=performance.now()+450;
+        move(dx<0?1:-1);
+      }
+    });
+    element.addEventListener('click',e=>{
+      if(performance.now()<ignoreUntil){e.preventDefault();e.stopImmediatePropagation()}
+    },true);
+  }
+  swipe(browse,()=>mode==='book');
+  swipe(viewer,()=>mode==='book'||(mode==='trio' && cards.filter((_,i)=>opened(i)).length>1));
+  document.addEventListener('keydown',e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey||rules.open)return;
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight')move(e.key==='ArrowLeft'?-1:1);
+  });
+
+  const cards=Array.from({length:3},(_,i)=>{
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='card';
+    btn.innerHTML='<span class="turn"><img class="back" src="./cards/card_back.webp" alt="" draggable="false"></span>';
+    btn.addEventListener('click',()=>choose(i));
+    spread.append(btn);
+    return btn;
+  });
+  let numbers=[], faces=[], busy=false;
+  const opened=i=>cards[i].classList.contains('open');
+  function controls(message='',error=false) {
+    const count=cards.filter((_,i)=>opened(i)).length;
+    $('#title').textContent=count===3?'Твой расклад':'Вытяни 3 карты';
+    hint.classList.toggle('error',error);
+    hint.textContent=message || (count===3?'Нажми на карту, чтобы увеличить':
+      count?'Нажми на карту, чтобы открыть или увеличить':'Можно открывать карты по одной');
+    action.disabled=busy;
+    action.querySelector('span').textContent=busy?'Подожди…':count?'Сделать новый расклад':
+      error?'Попробовать снова':'Перемешать и вытянуть';
+    symbol(count>0);
+    cards.forEach((c,i)=>{
+      c.disabled=busy;
+      c.setAttribute('aria-label',positions[i]+(opened(i)?' — увеличить карту № '+numbers[i]:' — открыть карту'));
+    });
+  }
+  async function deal(indices,shuffle) {
+    if(busy) return;
+    busy=true;
+    controls(faces.length?'Открываем карту…':'Вытягиваем карты…');
+    try {
+      if(!faces.length) {
+        if(!numbers.length) numbers=drawThree();
+        if(shuffle) spread.classList.add('shuffle');
+        const [loaded]=await Promise.all([Promise.all(numbers.map(loadFace)),wait(shuffle?430:0)]);
+        faces=loaded;
+        faces.forEach((img,i)=>{
+          img.className='front';
+          cards[i].querySelector('.turn').append(img);
+        });
+        spread.classList.remove('shuffle');
+        spread.classList.add('dealt');
+        await wait(shuffle?420:100);
+      }
+      for(const i of indices){
+        if(opened(i))continue;
+        cards[i].classList.add('open');if(mode==='trio') impact();
+        if(i!==indices[indices.length-1])await wait(165);
+      }
+      await wait(570);
+      busy=false;controls();
+    } catch(err) {
+      console.warn('Не удалось открыть расклад',err);
+      spread.classList.remove('shuffle');
+      busy=false;
+      controls('Не удалось загрузить карты. Проверь соединение и папку cards.',true);
+    }
+  }
+  function choose(i) {
+    if(busy)return;
+    if(!opened(i)){deal([i],false);return}
+    zoom(faces[i],positions[i],i);
+  }
+  async function reset() {
+    if(busy)return;
+    busy=true;
+    controls('Возвращаем карты в колоду…');
+    cards.forEach(c=>c.classList.remove('open'));
+    await wait(580);
+    faces.forEach(img=>img.remove());
+    faces=[]; numbers=[];
+    spread.classList.remove('dealt');
+    await wait(480);
+    busy=false;controls();
+  }
+  action.addEventListener('click',()=>faces.length?reset():deal([0,1,2],true));
+  viewer.addEventListener('click',()=>viewer.close());
+  $('#help').onclick=()=>{rules.showModal();$('.copy').scrollTop=0;backButton(true)};
+  $('.close').onclick=()=>rules.close();
+  rules.onclick=e=>{if(e.target===rules)rules.close()};
+  for(const dialog of [viewer,rules]){
+    dialog.addEventListener('close',()=>backButton(false));
+  }
+  controls();
+  syncDay();
+  artwork();
+  </script>
+</body>
+</html>
